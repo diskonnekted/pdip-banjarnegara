@@ -241,7 +241,7 @@ function KecamatanAnalyticsSection({
     };
 
     if (isDbConnected) {
-      fetch('/api/ranting-proposals', {
+      authedFetch('/api/ranting-proposals', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newProposal)
@@ -256,7 +256,7 @@ function KecamatanAnalyticsSection({
         if (existingMember) {
           const updatedMember = { ...existingMember, role: 'ketua_ranting' as Member['role'] };
           if (isDbConnected) {
-            fetch('/api/members', {
+            authedFetch('/api/members', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify(updatedMember)
@@ -284,7 +284,7 @@ function KecamatanAnalyticsSection({
           parentId: currentUser.id
         };
         if (isDbConnected) {
-          fetch('/api/members', {
+          authedFetch('/api/members', {
             method: 'POST',
             headers: { 'Content-Type': 'application/json' },
             body: JSON.stringify(newMemberObj)
@@ -320,7 +320,7 @@ function KecamatanAnalyticsSection({
     if (existingMember) {
       const updatedMember = { ...existingMember, role: 'ketua_ranting' as Member['role'], kecamatan: proposal.kecamatan, desa: proposal.desa };
       if (isDbConnected) {
-        fetch('/api/members', {
+        authedFetch('/api/members', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(updatedMember)
@@ -347,7 +347,7 @@ function KecamatanAnalyticsSection({
         parentId: currentUser.id
       };
       if (isDbConnected) {
-        fetch('/api/members', {
+        authedFetch('/api/members', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(newMemberObj)
@@ -865,6 +865,14 @@ function KecamatanAnalyticsSection({
   );
 }
 
+
+// Helper: fetch dengan header Authorization otomatis dari token localStorage
+const authedFetch = (url: string, opts: RequestInit = {}) => {
+  const token = localStorage.getItem('pdip_token');
+  const headers = new Headers(opts.headers || {});
+  if (token) headers.set('Authorization', `Bearer ${token}`);
+  return fetch(url, { ...opts, headers });
+};
 export default function App() {
   // Login Authentication States
   const [isLoggedIn, setIsLoggedIn] = useState<boolean>(() => {
@@ -943,7 +951,7 @@ export default function App() {
   useEffect(() => {
     const initDatabase = async () => {
       try {
-        const statusRes = await fetch('/api/status');
+        const statusRes = await authedFetch('/api/status');
         if (!statusRes.ok) throw new Error('API server status check failed');
         const status = await statusRes.json();
         
@@ -953,7 +961,7 @@ export default function App() {
 
           if (status.needsSeeding) {
             console.log('Database empty. Seeding database with initial data...');
-            const seedRes = await fetch('/api/seed', {
+            const seedRes = await authedFetch('/api/seed', {
               method: 'POST',
               headers: { 'Content-Type': 'application/json' },
               body: JSON.stringify({
@@ -996,22 +1004,22 @@ export default function App() {
               dbAdvocacy,
               dbMilestones
             ] = await Promise.all([
-              fetch('/api/members').then(r => r.json()),
-              fetch('/api/logistics').then(r => r.json()),
-              fetch('/api/logistics/orders').then(r => r.json()),
-              fetch('/api/aspirations').then(r => r.json()),
-              fetch('/api/quickcount').then(r => r.json()),
-              fetch('/api/reports').then(r => r.json()),
-              fetch('/api/messages').then(r => r.json()),
-              fetch('/api/ranting-proposals').then(r => r.json()),
-              fetch('/api/audit-logs').then(r => r.json()),
-              fetch('/api/funds').then(r => r.json()).catch(() => []),
-              fetch('/api/logistics/history').then(r => r.json()).catch(() => []),
-              fetch('/api/activities').then(r => r.json()).catch(() => []),
-              fetch('/api/tps-mapping').then(r => r.json()).catch(() => []),
-              fetch('/api/dds-logs').then(r => r.json()).catch(() => []),
-              fetch('/api/advocacy-tickets').then(r => r.json()).catch(() => []),
-              fetch('/api/milestones').then(r => r.json()).catch(() => [])
+              authedFetch('/api/members').then(r => r.json()),
+              authedFetch('/api/logistics').then(r => r.json()),
+              authedFetch('/api/logistics/orders').then(r => r.json()),
+              authedFetch('/api/aspirations').then(r => r.json()),
+              authedFetch('/api/quickcount').then(r => r.json()),
+              authedFetch('/api/reports').then(r => r.json()),
+              authedFetch('/api/messages').then(r => r.json()),
+              authedFetch('/api/ranting-proposals').then(r => r.json()),
+              authedFetch('/api/audit-logs').then(r => r.json()),
+              authedFetch('/api/funds').then(r => r.json()).catch(() => []),
+              authedFetch('/api/logistics/history').then(r => r.json()).catch(() => []),
+              authedFetch('/api/activities').then(r => r.json()).catch(() => []),
+              authedFetch('/api/tps-mapping').then(r => r.json()).catch(() => []),
+              authedFetch('/api/dds-logs').then(r => r.json()).catch(() => []),
+              authedFetch('/api/advocacy-tickets').then(r => r.json()).catch(() => []),
+              authedFetch('/api/milestones').then(r => r.json()).catch(() => [])
             ]);
 
             if (dbMembers) setMembers(dbMembers);
@@ -1039,7 +1047,7 @@ export default function App() {
     };
 
     initDatabase();
-  }, []);
+  }, [isLoggedIn]);
 
   // Application Data States (synced with localStorage)
   const [members, setMembers] = useState<Member[]>(() => {
@@ -1613,7 +1621,7 @@ export default function App() {
     setLoginError('');
 
     try {
-      const res = await fetch('/api/login', {
+      const res = await authedFetch('/api/login', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ identifier: loginIdentifier.trim(), password: loginPassword }),
@@ -1742,7 +1750,7 @@ export default function App() {
     };
 
     if (isDbConnected) {
-      fetch('/api/logistics/orders', {
+      authedFetch('/api/logistics/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newOrd)
@@ -1786,7 +1794,7 @@ export default function App() {
     };
 
     if (isDbConnected) {
-      fetch('/api/funds', {
+      authedFetch('/api/funds', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newFund)
@@ -1837,7 +1845,7 @@ export default function App() {
     };
 
     if (isDbConnected) {
-      fetch('/api/logistics/history', {
+      authedFetch('/api/logistics/history', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newMutation)
@@ -1907,7 +1915,7 @@ export default function App() {
     };
 
     if (isDbConnected) {
-      fetch('/api/activities', {
+      authedFetch('/api/activities', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newAct)
@@ -2111,7 +2119,7 @@ export default function App() {
     };
 
     if (isDbConnected) {
-      fetch('/api/members', {
+      authedFetch('/api/members', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(memberToAdd)
@@ -2153,7 +2161,7 @@ export default function App() {
     };
 
     if (isDbConnected) {
-      fetch('/api/aspirations', {
+      authedFetch('/api/aspirations', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newAsp)
@@ -2222,7 +2230,7 @@ export default function App() {
     };
 
     if (isDbConnected) {
-      fetch('/api/quickcount', {
+      authedFetch('/api/quickcount', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newQC)
@@ -2279,7 +2287,7 @@ export default function App() {
 
     // Update in DB if connected
     if (isDbConnected) {
-      fetch('/api/members', {
+      authedFetch('/api/members', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(updatedMember)
@@ -2331,7 +2339,7 @@ export default function App() {
     };
 
     if (isDbConnected) {
-      fetch('/api/reports', {
+      authedFetch('/api/reports', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newReport)
@@ -2376,7 +2384,7 @@ export default function App() {
     };
 
     if (isDbConnected) {
-      fetch('/api/messages', {
+      authedFetch('/api/messages', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(newMsg)
@@ -2423,7 +2431,7 @@ export default function App() {
       };
 
       if (isDbConnected) {
-        fetch('/api/messages', {
+        authedFetch('/api/messages', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify(replyMsg)
@@ -2464,7 +2472,7 @@ export default function App() {
     };
 
     if (isDbConnected) {
-      fetch('/api/members', {
+      authedFetch('/api/members', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(memberToAdd)
@@ -2538,7 +2546,7 @@ export default function App() {
       action
     };
     if (isDbConnected) {
-      fetch('/api/audit-logs', {
+      authedFetch('/api/audit-logs', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ user: currentUser.name, action })
@@ -6351,7 +6359,7 @@ export default function App() {
                             onClick={() => {
                               if (confirm(`Apakah Anda yakin ingin menghapus seluruh riwayat pesan dengan ${activeChatUser.name}?`)) {
                                 if (isDbConnected) {
-                                  fetch('/api/messages/clear', {
+                                  authedFetch('/api/messages/clear', {
                                     method: 'POST',
                                     headers: { 'Content-Type': 'application/json' },
                                     body: JSON.stringify({ userA: currentUser.id, userB: activeChatUser.id })
