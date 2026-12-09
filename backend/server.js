@@ -344,6 +344,67 @@ app.use(async (req, res, next) => {
   }
 });
 
+// ==================== 0. AUTHENTICATION (login & JWT) ====================
+const bcrypt = require('bcryptjs');
+const jwt = require('jsonwebtoken');
+const JWT_SECRET = process.env.JWT_SECRET || 'dev-secret-CHANGE-ME';
+
+async function ensureUsersTable() {
+  await pool.query(`
+    CREATE TABLE IF NOT EXISTS users (
+      id INT AUTO_INCREMENT PRIMARY KEY,
+      username VARCHAR(50) NOT NULL UNIQUE,
+      password_hash VARCHAR(100) NOT NULL,
+      name VARCHAR(100) NOT NULL,
+      role VARCHAR(30) NOT NULL DEFAULT 'super_admin',
+      created_at TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP
+    ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci
+  `);
+}
+ensureUsersTable().catch(err => console.error('[auth] users table:', err.message));
+
+// Public: login
+app.post('/api/login', async (req, res) => {
+  const identifier = (req.body?.identifier || req.body?.username || '').trim();
+  const password = req.body?.password || '';
+  if (!identifier || !password) {
+    return res.status(400).json({ error: 'Identitas dan password wajib diisi' });
+  }
+  try {
+    await ensureUsersTable();
+    const [rows] = await pool.query('SELECT * FROM users WHERE username = ? LIMIT 1', [identifier]);
+    const user = rows[0];
+    if (!user || !(await bcrypt.compare(password, user.password_hash))) {
+      return res.status(401).json({ error: 'Identitas atau password salah' });
+    }
+    const token = jwt.sign(
+      { id: user.id, username: user.username, name: user.name, role: user.role },
+      JWT_SECRET,
+      { expiresIn: '12h' }
+    );
+    res.json({ token, user: { id: user.id, username: user.username, name: user.name, role: user.role } });
+  } catch (error) {
+    console.error('[login]', error.message);
+    res.status(500).json({ error: 'Login gagal: ' + error.message });
+  }
+});
+
+// Protected: semua route /api yang didefinisikan SETELAH baris ini wajib token
+const authenticate = (req, res, next) => {
+  const header = req.headers.authorization || '';
+  const token = header.startsWith('Bearer ') ? header.slice(7) : null;
+  if (!token) {
+    return res.status(401).json({ error: 'Token tidak ada. Silakan login.' });
+  }
+  try {
+    req.user = jwt.verify(token, JWT_SECRET);
+    next();
+  } catch {
+    return res.status(401).json({ error: 'Token tidak valid atau kadaluarsa. Silakan login ulang.' });
+  }
+};
+app.use('/api', authenticate);
+
 // ==================== 1. SYSTEM STATUS & SEEDING ====================
 
 // Check if database needs seeding

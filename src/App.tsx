@@ -1607,40 +1607,46 @@ export default function App() {
 
     pushAuditLog(`Mengubah status zona TPS ID: ${id} menjadi ${newZone.toUpperCase()}`);
   };
-  // Handle Login Submit
-  const handleLoginSubmit = (e: React.FormEvent) => {
+  // Handle Login Submit (real: POST /api/login + JWT)
+  const handleLoginSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoginError('');
 
-    // Find member by KTA or NIK
-    const foundUser = members.find(m => 
-      m.ktaNumber === loginIdentifier.trim() || 
-      m.nik === loginIdentifier.trim()
-    );
-
-    if (foundUser) {
-      if (loginPassword === '123456') { // Mock global password for all accounts
-        setCurrentUserId(foundUser.id);
-        setIsLoggedIn(true);
-        setActiveTab('dashboard');
-        // Push login activity to audit log
-        const log = {
-          time: new Date().toISOString().slice(0, 16).replace('T', ' '),
-          user: foundUser.name,
-          action: `Melakukan login ke dalam sistem (${foundUser.role.replace('_', ' ').toUpperCase()})`
-        };
-        setAuditLogs([log, ...auditLogs]);
-      } else {
-        setLoginError('Password salah! (Gunakan password demo: 123456)');
+    try {
+      const res = await fetch('/api/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ identifier: loginIdentifier.trim(), password: loginPassword }),
+      });
+      const data = await res.json();
+      if (!res.ok) {
+        setLoginError(data.error || 'Login gagal');
+        return;
       }
-    } else {
-      setLoginError('ID Anggota / KTA / NIK tidak terdaftar di database.');
+      localStorage.setItem('pdip_token', data.token);
+      localStorage.setItem('pdip_user', JSON.stringify(data.user));
+      const foundUser = members.find(
+        m => m.ktaNumber === loginIdentifier.trim() || m.nik === loginIdentifier.trim()
+      );
+      setCurrentUserId(foundUser?.id ?? 'm-0');
+      setIsLoggedIn(true);
+      setActiveTab('dashboard');
+      const log = {
+        time: new Date().toISOString().slice(0, 16).replace('T', ' '),
+        user: data.user.name,
+        action: `Melakukan login ke dalam sistem (${String(data.user.role).replace('_', ' ').toUpperCase()})`
+      };
+      setAuditLogs([log, ...auditLogs]);
+    } catch {
+      setLoginError('Tidak dapat menghubungi server. Pastikan backend berjalan di port 5005.');
     }
   };
 
   // Handle Logout
   const handleLogout = () => {
     pushAuditLog("Melakukan logout dari sistem");
+    localStorage.removeItem('pdip_token');
+    localStorage.removeItem('pdip_user');
     setIsLoggedIn(false);
     setLoginIdentifier('');
     setLoginPassword('');
